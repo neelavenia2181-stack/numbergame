@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DUAL 2048</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap"
+    rel="stylesheet">
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    :root {
+      --ink: #0d0e12;
+      --ink2: #13141a;
+      --ink3: #1c1d26;
+      --ink4: #252634;
+      --line: rgba(255, 255, 255, 0.07);
+      --line2: rgba(255, 255, 255, 0.12);
+      --soft: rgba(255, 255, 255, 0.04);
+      --text: #eceef5;
+      --muted: #5a5e7a;
+      --subtle: #8890b0;
+      --gold: #c9a84c;
+      --gold2: #f0cc6e;
+      --gold-glow: rgba(201, 168, 76, 0.18);
+      --blue: #4f9cf0;
+      --blue2: #7bb8ff;
+      --blue-glow: rgba(79, 156, 240, 0.15);
+      --red: #e05c5c;
+      --red2: #f08080;
+      --red-glow: rgba(224, 92, 92, 0.15);
+      --r-board: 16px;
+      --r-card: 12px;
+      --r-tile: 10px;
+      --gap: 10px;
+    }
+
+    html,
+    body {
+      min-height: 100vh;
+      font-family: 'DM Sans', sans-serif;
+      background: var(--ink);
+      color: var(--text);
+      overflow-x: hidden
+    }
+
+    .scene {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      background: radial-gradient(ellipse 120% 80% at 0% 0%, #0d1a30 0%, transparent 55%),
+        radial-gradient(ellipse 100% 70% at 100% 100%, #1a0d1a 0%, transparent 55%),
+        radial-gradient(ellipse 80% 60% at 50% 50%, #0a0b14 0%, transparent 70%),
+        #0d0e12;
+    }
+
+    .scene-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 60px 60px;
+      mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 0%, transparent 100%);
+      animation: gridShift 30s linear infinite;
+    }
+
+    @keyframes gridShift {
+      to {
+        background-position: 60px 60px
+      }
+    }
+
+    .blob {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(120px);
+      pointer-events: none;
+      opacity: 0
+    }
+
+    .blob1 {
+      width: 700px;
+      height: 500px;
+      background: radial-gradient(circle, #1a3a6a, transparent 70%);
+      top: -150px;
+      left: -200px;
+      animation: blobPulse1 12s ease-in-out infinite
+    }
+
+    .blob2 {
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(circle, #3a1a1a, transparent 70%);
+      bottom: -200px;
+      right: -150px;
+      animation: blobPulse2 15s ease-in-out infinite
+    }
+
+    .blob3 {
+      width: 400px;
+      height: 300px;
+      background: radial-gradient(circle, #1a1a2e, transparent 70%);
+      top: 40%;
+      left: 30%;
+      animation: blobPulse3 10s ease-in-out infinite
+    }
+
+    @keyframes blobPulse1 {
+
+      0%,
+      100% {
+        opacity: .6;
+        transform: scale(1) translate(0, 0)
+      }
+
+      50% {
+        opacity: .9;
+        transform: scale(1.1) translate(30px, 20px)
+      }
+    }
+
+    @keyframes blobPulse2 {
+
+      0%,
+      100% {
+        opacity: .5;
+        transform: scale(1) translate(0, 0)
+      }
+
+      50% {
+        opacity: .8;
+        transform: scale(1.15) translate(-40px, -20px)
+      }
+    }
+
+    @keyframes blobPulse3 {
+
+      0%,
+      100% {
+        opacity: .3;
+        transform: scale(1)
+      }
+
+      50% {
+        opacity: .5;
+        transform: scale(1.3)
+      }
+    }
+
+    .scene::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0, 0, 0, 0.08) 2px, rgba(0, 0, 0, 0.08) 4px);
+      pointer-events: none;
+      opacity: .5;
+    }
+
+    .particles {
+      position: absolute;
+      inset: 0;
+      pointer-events: none
+    }
+
+    .particle {
+      position: absolute;
+      width: 2px;
+      height: 2px;
+      background: var(--gold);
+      border-radius: 50%;
+      opacity: 0;
+      animation: float var(--dur, 8s) var(--del, 0s) ease-in-out infinite;
+    }
+
+    @keyframes float {
+      0% {
+        opacity: 0;
+        transform: translateY(100vh) translateX(0)
+      }
+
+      10% {
+        opacity: .6
+      }
+
+      90% {
+        opacity: .2
+      }
+
+      100% {
+        opacity: 0;
+        transform: translateY(-20px) translateX(var(--dx, 20px))
+      }
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 32px 20px 60px;
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    .header {
+      width: 100%;
+      text-align: center;
+      margin-bottom: 40px;
+      animation: fadeDown .8s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes fadeDown {
+      from {
+        opacity: 0;
+        transform: translateY(-24px)
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0)
+      }
+    }
+
+    .logo-eyebrow {
+      font-family: 'DM Mono', monospace;
+      font-size: .68rem;
+      letter-spacing: .28em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .logo-eyebrow::before,
+    .logo-eyebrow::after {
+      content: '';
+      flex: 1;
+      max-width: 80px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--gold))
+    }
+
+    .logo-eyebrow::after {
+      background: linear-gradient(90deg, var(--gold), transparent)
+    }
+
+    .logo-title {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2.4rem, 6vw, 4rem);
+      font-weight: 900;
+      letter-spacing: -.01em;
+      background: linear-gradient(135deg, #fff 0%, #c9a84c 40%, #f0cc6e 60%, #fff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      line-height: 1;
+      text-shadow: none;
+      position: relative;
+    }
+
+    .logo-sub {
+      font-size: .78rem;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 10px;
+      font-weight: 300;
+    }
+
+    .score-strip {
+      display: grid;
+      grid-template-columns: 1fr 160px 1fr;
+      gap: 14px;
+      width: 100%;
+      margin-bottom: 24px;
+      animation: fadeUp .8s .15s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(20px)
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0)
+      }
+    }
+
+    .player-card {
+      background: var(--ink2);
+      border: 1px solid var(--line);
+      border-radius: var(--r-board);
+      padding: 18px 22px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color .4s, box-shadow .4s;
+    }
+
+    .player-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity .4s;
+    }
+
+    .player-card.p1::before {
+      background: radial-gradient(ellipse 80% 60% at 0% 0%, rgba(79, 156, 240, .12), transparent)
+    }
+
+    .player-card.p2::before {
+      background: radial-gradient(ellipse 80% 60% at 100% 0%, rgba(224, 92, 92, .12), transparent)
+    }
+
+    .player-card.active::before {
+      opacity: 1
+    }
+
+    .player-card.active.p1 {
+      border-color: rgba(79, 156, 240, .3);
+      box-shadow: 0 0 40px rgba(79, 156, 240, .08), inset 0 1px 0 rgba(79, 156, 240, .15)
+    }
+
+    .player-card.active.p2 {
+      border-color: rgba(224, 92, 92, .3);
+      box-shadow: 0 0 40px rgba(224, 92, 92, .08), inset 0 1px 0 rgba(224, 92, 92, .15)
+    }
+
+    .card-accent {
+      position: absolute;
+      top: 0;
+      left: 16px;
+      right: 16px;
+      height: 1px;
+      opacity: 0;
+      transition: opacity .4s;
+    }
+
+    .p1 .card-accent {
+      background: linear-gradient(90deg, transparent, var(--blue), transparent)
+    }
+
+    .p2 .card-accent {
+      background: linear-gradient(90deg, transparent, var(--red), transparent)
+    }
+
+    .active .card-accent {
+      opacity: 1
+    }
+
+    .card-label {
+      font-family: 'DM Mono', monospace;
+      font-size: .62rem;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .p1 .card-label {
+      color: var(--blue2)
+    }
+
+    .p2 .card-label {
+      color: var(--red2)
+    }
+
+    .p2 .card-label {
+      justify-content: flex-end
+    }
+
+    .card-label-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      flex-shrink: 0
+    }
+
+    .p1 .card-label-dot {
+      background: var(--blue);
+      box-shadow: 0 0 8px var(--blue)
+    }
+
+    .p2 .card-label-dot {
+      background: var(--red);
+      box-shadow: 0 0 8px var(--red)
+    }
+
+    .card-keys {
+      font-size: .68rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .p2 .card-keys {
+      justify-content: flex-end
+    }
+
+    .key-chip {
+      background: var(--ink4);
+      border: 1px solid var(--line2);
+      border-radius: 5px;
+      padding: 1px 6px;
+      font-family: 'DM Mono', monospace;
+      font-size: .62rem;
+      color: var(--subtle);
+    }
+
+    .card-score-label {
+      font-size: .65rem;
+      color: var(--muted);
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      margin-bottom: 2px
+    }
+
+    .p2 .card-score-label {
+      text-align: right
+    }
+
+    .card-score {
+      font-family: 'Playfair Display', serif;
+      font-size: 2.4rem;
+      font-weight: 700;
+      color: #fff;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      transition: color .3s;
+    }
+
+    .p2 .card-score {
+      text-align: right
+    }
+
+    .active.p1 .card-score {
+      color: var(--blue2)
+    }
+
+    .active.p2 .card-score {
+      color: var(--red2)
+    }
+
+    .center-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .vs-ring {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      border: 1px solid var(--line2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--ink3);
+      position: relative;
+    }
+
+    .vs-ring::before {
+      content: '';
+      position: absolute;
+      inset: -1px;
+      border-radius: 50%;
+      background: conic-gradient(var(--blue), var(--red), var(--gold), var(--blue));
+      z-index: -1;
+      opacity: .4;
+      animation: ringRotate 6s linear infinite;
+    }
+
+    @keyframes ringRotate {
+      to {
+        transform: rotate(360deg)
+      }
+    }
+
+    .vs-text {
+      font-family: 'Playfair Display', serif;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--gold2);
+      letter-spacing: .04em;
+    }
+
+    .turn-pill {
+      background: var(--ink3);
+      border: 1px solid var(--line);
+      border-radius: 30px;
+      padding: 6px 14px;
+      font-size: .7rem;
+      letter-spacing: .08em;
+      color: var(--subtle);
+      text-align: center;
+      white-space: nowrap;
+      font-family: 'DM Mono', monospace;
+    }
+
+    .turn-count {
+      font-size: .6rem;
+      color: var(--muted);
+      font-family: 'DM Mono', monospace;
+      letter-spacing: .1em;
+      text-align: center;
+    }
+
+    .boards-section {
+      width: 100%;
+      animation: fadeUp .8s .3s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .board-row-labels {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 8px;
+      padding: 0 4px;
+    }
+
+    .brl {
+      font-family: 'DM Mono', monospace;
+      font-size: .6rem;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brl.p1 {
+      color: rgba(79, 156, 240, .5)
+    }
+
+    .brl.p2 {
+      color: rgba(224, 92, 92, .5)
+    }
+
+    .brl::after {
+      content: '';
+      flex: 1;
+      height: 1px
+    }
+
+    .brl.p1::after {
+      background: linear-gradient(90deg, rgba(79, 156, 240, .2), transparent)
+    }
+
+    .brl.p2::after {
+      background: linear-gradient(90deg, rgba(224, 92, 92, .2), transparent)
+    }
+
+    .boards-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 20px
+    }
+
+    .board-shell {
+      border-radius: var(--r-board);
+      padding: 3px;
+      position: relative;
+      background: var(--ink2);
+      transition: all .4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .board-shell::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--r-board);
+      background: var(--ink2);
+      z-index: 0;
+    }
+
+    .board-shell::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--r-board);
+      border: 1px solid var(--line);
+      z-index: 1;
+      transition: all .4s;
+      pointer-events: none;
+    }
+
+    .board-shell.glow-blue::after {
+      border-color: rgba(79, 156, 240, .4);
+      box-shadow: 0 0 0 1px rgba(79, 156, 240, .1), 0 0 60px rgba(79, 156, 240, .12), inset 0 0 30px rgba(79, 156, 240, .04)
+    }
+
+    .board-shell.glow-red::after {
+      border-color: rgba(224, 92, 92, .4);
+      box-shadow: 0 0 0 1px rgba(224, 92, 92, .1), 0 0 60px rgba(224, 92, 92, .12), inset 0 0 30px rgba(224, 92, 92, .04)
+    }
+
+    .board-inner {
+      position: relative;
+      z-index: 2;
+      background: var(--ink3);
+      border-radius: calc(var(--r-board) - 3px);
+      padding: 12px;
+    }
+
+    .board-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: var(--gap);
+      width: 100%;
+      aspect-ratio: 1;
+    }
+
+    .cell {
+      background: var(--soft);
+      border: 1px solid var(--line);
+      border-radius: var(--r-tile);
+    }
+
+    .tile-layer {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .tile {
+      position: absolute;
+      width: calc((100% - 30px)/4);
+      height: calc((100% - 30px)/4);
+      border-radius: var(--r-tile);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: left .12s ease, top .12s ease;
+      will-change: transform;
+    }
+
+    .tile-face {
+      width: 100%;
+      height: 100%;
+      border-radius: var(--r-tile);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Playfair Display', serif;
+      font-weight: 700;
+      font-size: clamp(.7rem, 2.2vw, 1.1rem);
+      letter-spacing: -.01em;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .tile-face::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 45%;
+      background: linear-gradient(to bottom, rgba(255, 255, 255, .12), transparent);
+      border-radius: var(--r-tile) var(--r-tile) 0 0;
+      pointer-events: none;
+    }
+
+    .tile.spawn .tile-face {
+      animation: tileIn .2s cubic-bezier(0.34, 1.56, 0.64, 1) both
+    }
+
+    .tile.merging .tile-face {
+      animation: tilePop .22s cubic-bezier(0.34, 1.56, 0.64, 1) both
+    }
+
+    @keyframes tileIn {
+      from {
+        transform: scale(0) rotate(-8deg)
+      }
+
+      to {
+        transform: scale(1) rotate(0deg)
+      }
+    }
+
+    @keyframes tilePop {
+      0% {
+        transform: scale(1)
+      }
+
+      50% {
+        transform: scale(1.22)
+      }
+
+      100% {
+        transform: scale(1)
+      }
+    }
+
+    .t2 .tile-face {
+      background: linear-gradient(145deg, #f0ebe0, #d8d0c0);
+      color: #3a3530;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .4)
+    }
+
+    .t4 .tile-face {
+      background: linear-gradient(145deg, #e8dac8, #ccb99a);
+      color: #3a3530;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .3)
+    }
+
+    .t8 .tile-face {
+      background: linear-gradient(145deg, #f5a060, #d4712a);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(200, 90, 30, .4), inset 0 1px 0 rgba(255, 255, 255, .25)
+    }
+
+    .t16 .tile-face {
+      background: linear-gradient(145deg, #f07050, #c84020);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(180, 50, 20, .4), inset 0 1px 0 rgba(255, 255, 255, .2)
+    }
+
+    .t32 .tile-face {
+      background: linear-gradient(145deg, #e85858, #b82020);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(200, 30, 30, .45), inset 0 1px 0 rgba(255, 255, 255, .2)
+    }
+
+    .t64 .tile-face {
+      background: linear-gradient(145deg, #d93030, #900808);
+      color: #fff;
+      box-shadow: 0 6px 20px rgba(200, 20, 20, .5), inset 0 1px 0 rgba(255, 255, 255, .15)
+    }
+
+    .t128 .tile-face {
+      background: linear-gradient(145deg, #f5c84a, #c89018);
+      color: #fff;
+      box-shadow: 0 6px 24px rgba(200, 160, 20, .5), inset 0 1px 0 rgba(255, 255, 255, .25);
+      font-size: .85em
+    }
+
+    .t256 .tile-face {
+      background: linear-gradient(145deg, #e8b82a, #a07808);
+      color: #fff;
+      box-shadow: 0 6px 24px rgba(180, 140, 10, .55), inset 0 1px 0 rgba(255, 255, 255, .2);
+      font-size: .85em
+    }
+
+    .t512 .tile-face {
+      background: linear-gradient(145deg, #dba018, #805005);
+      color: #fff;
+      box-shadow: 0 8px 28px rgba(160, 110, 5, .55), inset 0 1px 0 rgba(255, 255, 255, .18);
+      font-size: .85em
+    }
+
+    .t1024 .tile-face {
+      background: linear-gradient(145deg, #56c0e8, #1870b0);
+      color: #fff;
+      box-shadow: 0 8px 30px rgba(30, 130, 200, .5), inset 0 1px 0 rgba(255, 255, 255, .22);
+      font-size: .75em
+    }
+
+    .t2048 .tile-face {
+      background: linear-gradient(145deg, #ffe066, #f5a030, #e84040);
+      color: #fff;
+      font-size: .72em;
+      box-shadow: 0 8px 40px rgba(255, 180, 40, .6), 0 0 80px rgba(240, 80, 60, .3), inset 0 1px 0 rgba(255, 255, 255, .35);
+      animation: tile2048Pulse 1.8s ease-in-out infinite alternate;
+    }
+
+    @keyframes tile2048Pulse {
+      from {
+        box-shadow: 0 8px 30px rgba(255, 180, 40, .5), 0 0 50px rgba(240, 80, 60, .2)
+      }
+
+      to {
+        box-shadow: 0 12px 50px rgba(255, 200, 60, .8), 0 0 100px rgba(240, 80, 60, .5), 0 0 120px rgba(255, 180, 40, .3)
+      }
+    }
+
+    .tsuper .tile-face {
+      background: linear-gradient(145deg, #a060f0, #5010b0);
+      color: #fff;
+      box-shadow: 0 8px 30px rgba(100, 30, 200, .5), inset 0 1px 0 rgba(255, 255, 255, .2);
+      font-size: .68em
+    }
+
+    .board-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      border-radius: var(--r-board);
+      background: rgba(10, 11, 16, .88);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .4s;
+    }
+
+    .board-overlay.show {
+      opacity: 1;
+      pointer-events: auto
+    }
+
+    .ov-icon {
+      font-size: 2rem
+    }
+
+    .ov-text {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #fff;
+      text-align: center;
+    }
+
+    .result-bar {
+      width: 100%;
+      margin-bottom: 16px;
+      overflow: hidden;
+      max-height: 0;
+      transition: max-height .5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .result-bar.show {
+      max-height: 160px
+    }
+
+    .result-inner {
+      background: var(--ink2);
+      border: 1px solid var(--line);
+      border-radius: var(--r-board);
+      padding: 20px;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      transition: all .4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .stars-display {
+      font-size: 1.4rem;
+      color: var(--line2);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      transition: color .4s;
+    }
+
+    .stars-display .main {
+      font-size: 1.9rem;
+      transform: translateY(-3px);
+    }
+
+    .result-inner.victory {
+      border-color: rgba(201, 168, 76, .4);
+      box-shadow: 0 0 40px rgba(201, 168, 76, .15), inset 0 0 20px rgba(201, 168, 76, .05);
+    }
+
+    .result-inner.victory .stars-display {
+      color: var(--gold);
+      text-shadow: 0 0 12px var(--gold);
+    }
+
+    .result-inner.victory .result-title {
+      background: linear-gradient(135deg, #fff, var(--gold2), var(--gold));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .result-inner.defeat {
+      border-color: rgba(224, 92, 92, .4);
+      box-shadow: 0 0 40px rgba(224, 92, 92, .15), inset 0 0 20px rgba(224, 92, 92, .05);
+    }
+
+    .result-inner.defeat .result-title {
+      background: linear-gradient(135deg, #fff, var(--red2), var(--red));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .result-inner.tie {
+      border-color: rgba(79, 156, 240, .4);
+      box-shadow: 0 0 40px rgba(79, 156, 240, .15), inset 0 0 20px rgba(79, 156, 240, .05);
+    }
+
+    .result-inner.tie .stars-display {
+      color: var(--blue2);
+      text-shadow: 0 0 12px var(--blue2);
+    }
+
+    .result-inner.tie .result-title {
+      background: linear-gradient(135deg, #fff, var(--blue2), var(--blue));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .result-inner::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 60%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+      transition: background .4s;
+    }
+    
+    .result-inner.defeat::before {
+      background: linear-gradient(90deg, transparent, var(--red), transparent);
+    }
+
+    .result-inner.tie::before {
+      background: linear-gradient(90deg, transparent, var(--blue), transparent);
+    }
+
+    .result-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.4rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--gold), var(--gold2), #fff);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .result-sub {
+      font-size: .75rem;
+      color: var(--muted);
+      margin-top: 4px;
+      letter-spacing: .08em
+    }
+
+    .controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      animation: fadeUp .8s .45s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--ink3);
+      border: 1px solid var(--line2);
+      color: var(--subtle);
+      padding: 10px 24px;
+      border-radius: 50px;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      font-size: .82rem;
+      font-weight: 500;
+      letter-spacing: .06em;
+      transition: all .2s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: var(--soft);
+      opacity: 0;
+      transition: opacity .2s
+    }
+
+    .btn:hover::before {
+      opacity: 1
+    }
+
+    .btn:hover {
+      color: var(--text);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, .4)
+    }
+
+    .btn:active {
+      transform: translateY(0)
+    }
+
+    .btn-icon {
+      font-size: 1rem
+    }
+
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(8, 9, 14, .92);
+      backdrop-filter: blur(20px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-bg.gone {
+      display: none
+    }
+
+    .modal-box {
+      background: var(--ink2);
+      border: 1px solid var(--line2);
+      border-radius: 24px;
+      padding: 48px 44px;
+      max-width: 520px;
+      width: 100%;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 40px 100px rgba(0, 0, 0, .8);
+      animation: modalIn .5s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes modalIn {
+      from {
+        opacity: 0;
+        transform: scale(.92) translateY(24px)
+      }
+
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0)
+      }
+    }
+
+    .modal-top-line {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 80%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    }
+
+    .modal-eyebrow {
+      font-family: 'DM Mono', monospace;
+      font-size: .62rem;
+      letter-spacing: .22em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 14px;
+      text-align: center
+    }
+
+    .modal-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 2.6rem;
+      font-weight: 900;
+      text-align: center;
+      line-height: 1;
+      margin-bottom: 6px;
+      background: linear-gradient(135deg, #fff 0%, var(--gold) 50%, #fff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text
+    }
+
+    .modal-tagline {
+      text-align: center;
+      font-size: .78rem;
+      color: var(--muted);
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      margin-bottom: 36px
+    }
+
+    .rule-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--soft);
+      margin-bottom: 10px
+    }
+
+    .rule-badge {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem
+    }
+
+    .rule-badge.b {
+      background: rgba(79, 156, 240, .1);
+      border: 1px solid rgba(79, 156, 240, .2)
+    }
+
+    .rule-badge.r {
+      background: rgba(224, 92, 92, .1);
+      border: 1px solid rgba(224, 92, 92, .2)
+    }
+
+    .rule-badge.g {
+      background: rgba(201, 168, 76, .1);
+      border: 1px solid rgba(201, 168, 76, .2)
+    }
+
+    .rule-content {
+      flex: 1
+    }
+
+    .rule-head {
+      font-size: .78rem;
+      font-weight: 600;
+      margin-bottom: 3px
+    }
+
+    .rb .rule-head {
+      color: var(--blue2)
+    }
+
+    .rr .rule-head {
+      color: var(--red2)
+    }
+
+    .rg .rule-head {
+      color: var(--gold2)
+    }
+
+    .rule-body {
+      font-size: .78rem;
+      color: var(--muted);
+      line-height: 1.55
+    }
+
+    .key-row {
+      display: inline-flex;
+      gap: 4px;
+      margin-top: 4px
+    }
+
+    .btn-launch {
+      width: 100%;
+      margin-top: 28px;
+      background: linear-gradient(135deg, #2a5ab0, #6030b0);
+      border: none;
+      border-radius: 50px;
+      padding: 15px 40px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: .92rem;
+      font-weight: 600;
+      color: #fff;
+      letter-spacing: .08em;
+      cursor: pointer;
+      box-shadow: 0 10px 40px rgba(60, 80, 200, .4);
+      transition: all .2s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-launch::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(255, 255, 255, .12), transparent);
+      opacity: 0;
+      transition: opacity .2s
+    }
+
+    .btn-launch:hover::before {
+      opacity: 1
+    }
+
+    .btn-launch:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 16px 50px rgba(60, 80, 200, .5)
+    }
+
+    @media(max-width:580px) {
+      .score-strip {
+        grid-template-columns: 1fr 1fr
+      }
+
+      .center-panel {
+        display: none
+      }
+
+      .boards-grid {
+        gap: 10px
+      }
+
+      .board-inner {
+        padding: 9px
+      }
+
+      .board-grid {
+        gap: 7px
+      }
+
+      .tile-layer {
+        top: 9px;
+        left: 9px;
+        right: 9px;
+        bottom: 9px
+      }
+
+      .tile {
+        width: calc((100% - 21px)/4);
+        height: calc((100% - 21px)/4)
+      }
+
+      .modal-box {
+        padding: 32px 24px
+      }
+
+      .modal-title {
+        font-size: 2rem
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="scene">
+    <div class="scene-grid"></div>
+    <div class="blob blob1"></div>
+    <div class="blob blob2"></div>
+    <div class="blob blob3"></div>
+    <div class="particles" id="particles"></div>
+  </div>
+
+  <div class="app">
+    <div class="header">
+      <div class="logo-title">DUAL 2048</div>
+      <div class="logo-sub">Two boards &nbsp;·&nbsp; One champion</div>
+    </div>
+
+    <div class="score-strip">
+      <div class="player-card p1 active" id="pc1">
+        <div class="card-accent"></div>
+        <div class="card-label"><span class="card-label-dot"></span>Player 1</div>
+        <div class="card-keys">
+          <span class="key-chip">W</span>
+          <span class="key-chip">A</span>
+          <span class="key-chip">S</span>
+          <span class="key-chip">D</span>
+        </div>
+        <div class="card-score-label">Score</div>
+        <div class="card-score" id="sc1">0</div>
+      </div>
+      <div class="center-panel">
+        <div class="vs-ring"><span class="vs-text">VS</span></div>
+        <div class="turn-pill" id="turnPill">Player 1's move</div>
+        <div class="turn-count" id="turnCount">Turn 1</div>
+      </div>
+      <div class="player-card p2" id="pc2">
+        <div class="card-accent"></div>
+        <div class="card-label" style="justify-content:flex-end">Bot AI <span class="card-label-dot"></span></div>
+        <div class="card-keys" style="justify-content:flex-end"><span class="key-chip">Auto</span></div>
+        <div class="card-score-label">Score</div>
+        <div class="card-score" id="sc2">0</div>
+      </div>
+    </div>
+
+    <div class="board-row-labels">
+      <div class="brl p1">Player 1 Board</div>
+      <div class="brl p2">Bot Board</div>
+    </div>
+
+    <div class="boards-section">
+      <div class="boards-grid">
+        <div class="board-shell glow-blue" id="bs1">
+          <div class="board-inner">
+            <div class="board-grid" id="bg1"></div>
+            <div class="tile-layer" id="tl1"></div>
+            <div class="board-overlay" id="ov1">
+              <div class="ov-icon" id="ovi1"></div>
+              <div class="ov-text" id="ovt1"></div>
+            </div>
+          </div>
+        </div>
+        <div class="board-shell" id="bs2">
+          <div class="board-inner">
+            <div class="board-grid" id="bg2"></div>
+            <div class="tile-layer" id="tl2"></div>
+            <div class="board-overlay" id="ov2">
+              <div class="ov-icon" id="ovi2"></div>
+              <div class="ov-text" id="ovt2"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="result-bar" id="resultBar">
+        <div class="result-inner" id="resultInner">
+          <div class="stars-display">
+            <span>★</span><span class="main">★</span><span>★</span>
+          </div>
+          <div class="result-title" id="resultTitle">—</div>
+          <div class="result-sub" id="resultSub">Game over</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="btn" id="btnNew"><span class="btn-icon">↺</span> New Game</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="modalBg">
+    <div class="modal-box">
+      <div class="modal-top-line"></div>
+      <div class="modal-eyebrow">Welcome to</div>
+      <div class="modal-title">DUAL 2048</div>
+      <div class="rule-item rb">
+        <div class="rule-badge b">🎮</div>
+        <div class="rule-content">
+          <div class="rule-head">Your Controls</div>
+          <div class="rule-body">You are <strong style="color:var(--blue2)">Player 1</strong>. Use the keyboard to slide
+            tiles.
+            <div class="key-row"><span class="key-chip">W</span><span class="key-chip">A</span><span
+                class="key-chip">S</span><span class="key-chip">D</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="rule-item rr">
+        <div class="rule-badge r">🤖</div>
+        <div class="rule-content">
+          <div class="rule-head">The Bot</div>
+          <div class="rule-body"><strong style="color:var(--red2)">Bot AI</strong> moves automatically after every one
+            of your turns, using a greedy strategy.</div>
+        </div>
+      </div>
+      <div class="rule-item rg">
+        <div class="rule-badge g">🏆</div>
+        <div class="rule-content">
+          <div class="rule-head">Win Condition</div>
+          <div class="rule-body">Be the first to create a <strong style="color:var(--gold2)">2048 tile</strong>. If both
+            players get stuck, the highest score wins.</div>
+        </div>
+      </div>
+      <button class="btn-launch" id="btnStart">Begin Match →</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const pc = document.getElementById('particles');
+      for (let i = 0; i < 22; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        p.style.cssText = `left:${Math.random() * 100}%;--dur:${7 + Math.random() * 12}s;--del:${Math.random() * 10}s;--dx:${(Math.random() - .5) * 120}px`;
+        pc.appendChild(p);
+      }
+      const $ = id => document.getElementById(id);
+      ['bg1', 'bg2'].forEach(id => {
+        const el = $(id);
+        for (let i = 0; i < 16; i++) { const c = document.createElement('div'); c.className = 'cell'; el.appendChild(c); }
+      });
+      const S = {
+        turn: 1, turnCount: 1, over: false, started: false,
+        players: [
+          { id: 1, bot: false, grid: null, score: 0, status: 'playing', tl: $('tl1'), scEl: $('sc1'), pc: $('pc1'), ov: $('ov1'), ovi: $('ovi1'), ovt: $('ovt1'), bs: $('bs1') },
+          { id: 2, bot: true, grid: null, score: 0, status: 'playing', tl: $('tl2'), scEl: $('sc2'), pc: $('pc2'), ov: $('ov2'), ovi: $('ovi2'), ovt: $('ovt2'), bs: $('bs2') }
+        ]
+      };
+      const mkGrid = () => Array.from({ length: 4 }, () => Array(4).fill(0));
+      const copyGrid = g => g.map(r => [...r]);
+      const empty = g => { const e = []; for (let r = 0; r < 4; r++)for (let c = 0; c < 4; c++)if (!g[r][c]) e.push({ r, c }); return e };
+      function spawn(pid) {
+        const p = S.players[pid - 1]; const e = empty(p.grid);
+        if (!e.length) return null;
+        const cell = e[Math.floor(Math.random() * e.length)];
+        p.grid[cell.r][cell.c] = Math.random() < .9 ? 2 : 4; return cell;
+      }
+      const tc = v => v <= 2048 ? 't' + v : 'tsuper';
+      function renderBoard(p, spawnPos, mergeSet) {
+        p.tl.innerHTML = ''; const GAP = 10, N = 4;
+        for (let r = 0; r < N; r++) {
+          for (let c = 0; c < N; c++) {
+            const v = p.grid[r][c]; if (!v) continue;
+            const el = document.createElement('div');
+            el.className = `tile ${tc(v)}`;
+            el.style.left = `calc(${c}*((100% - ${(N - 1) * GAP}px)/${N}) + ${c * GAP}px)`;
+            el.style.top = `calc(${r}*((100% - ${(N - 1) * GAP}px)/${N}) + ${r * GAP}px)`;
+            if (spawnPos && spawnPos.r === r && spawnPos.c === c) el.classList.add('spawn');
+            if (mergeSet && mergeSet.some(m => m.r === r && m.c === c)) el.classList.add('merging');
+            const face = document.createElement('div'); face.className = 'tile-face'; face.textContent = v;
+            el.appendChild(face); p.tl.appendChild(el);
+          }
+        }
+      }
+      function render(sp1, sp2, mg1, mg2) {
+        S.players.forEach(p => { p.scEl.textContent = p.score.toLocaleString() });
+        renderBoard(S.players[0], sp1, mg1); renderBoard(S.players[1], sp2, mg2);
+        S.players[0].bs.className = 'board-shell' + (S.turn === 1 && !S.over ? ' glow-blue' : '');
+        S.players[1].bs.className = 'board-shell' + (S.turn === 2 && !S.over ? ' glow-red' : '');
+        S.players[0].pc.className = 'player-card p1' + (S.turn === 1 && !S.over ? ' active' : '');
+        S.players[1].pc.className = 'player-card p2' + (S.turn === 2 && !S.over ? ' active' : '');
+        if (!S.over) { $('turnPill').textContent = S.turn === 1 ? 'Player 1\'s move' : 'Bot\'s move'; $('turnCount').textContent = 'Turn ' + S.turnCount; }
+      }
+      const slideRow = r => { const a = r.filter(v => v); while (a.length < 4) a.push(0); return a };
+      function operateRow(row, pIdx) {
+        let newRow = row.filter(v => v);
+        let mergedIndices = [];
+        for (let i = 0; i < newRow.length - 1; i++) {
+          if (newRow[i] === newRow[i+1]) {
+            newRow[i] *= 2;
+            if (pIdx >= 0) S.players[pIdx].score += newRow[i];
+            newRow.splice(i + 1, 1);
+            mergedIndices.push(i);
+          }
+        }
+        while (newRow.length < 4) newRow.push(0);
+        return { row: newRow, merged: mergedIndices };
+      }
+      const transpose = g => { const n = mkGrid(); for (let i = 0; i < 4; i++)for (let j = 0; j < 4; j++)n[i][j] = g[j][i]; return n };
+      const diff = (a, b) => { for (let r = 0; r < 4; r++)for (let c = 0; c < 4; c++)if (a[r][c] !== b[r][c]) return true; return false };
+      function applyMove(pid, dir, score) {
+        const p = S.players[pid - 1]; const pIdx = score ? pid - 1 : -1; let g = p.grid;
+        const before = copyGrid(g); const allMerged = [];
+        if (dir === 'left') { for (let r = 0; r < 4; r++) { const { row, merged } = operateRow(g[r], pIdx); g[r] = row; merged.forEach(c => allMerged.push({ r, c })) } }
+        else if (dir === 'right') { for (let r = 0; r < 4; r++) { g[r].reverse(); const { row, merged } = operateRow(g[r], pIdx); row.reverse(); g[r] = row; merged.forEach(c => allMerged.push({ r, c: 3 - c })) } }
+        else if (dir === 'up') { g = transpose(g); for (let r = 0; r < 4; r++) { const { row, merged } = operateRow(g[r], pIdx); g[r] = row; merged.forEach(c => allMerged.push({ r: c, c: r })) } g = transpose(g); }
+        else if (dir === 'down') { g = transpose(g); for (let r = 0; r < 4; r++) { g[r].reverse(); const { row, merged } = operateRow(g[r], pIdx); row.reverse(); g[r] = row; merged.forEach(c => allMerged.push({ r: 3 - c, c: r })) } g = transpose(g); }
+        p.grid = g; return { changed: diff(before, g), merged: allMerged };
+      }
+      const hasMoves = g => { if (empty(g).length) return true; for (let r = 0; r < 4; r++)for (let c = 0; c < 4; c++) { if (r < 3 && g[r][c] && g[r][c] === g[r + 1][c]) return true; if (c < 3 && g[r][c] && g[r][c] === g[r][c + 1]) return true; } return false };
+      const has2048 = g => { for (let r = 0; r < 4; r++)for (let c = 0; c < 4; c++)if (g[r][c] >= 2048) return true; return false };
+      const checkP = pid => { const g = S.players[pid - 1].grid; if (has2048(g)) return 'win'; if (!hasMoves(g)) return 'stuck'; return 'playing' };
+      function endGame(reason) {
+        S.over = true; let title = '', sub = '', state = '';
+        if (reason === 'p1win') { title = 'Victory'; sub = 'You reached 2048 first — congratulations!'; state = 'victory'; }
+        else if (reason === 'p2win') { title = 'Defeat'; sub = 'The Bot reached 2048 first.'; state = 'defeat'; }
+        else { 
+          const d = S.players[0].score - S.players[1].score; 
+          title = d > 0 ? 'Victory' : d < 0 ? 'Defeat' : 'Draw'; 
+          sub = d > 0 ? 'You won by score!' : d < 0 ? 'The Bot won by score.' : 'It\'s a perfectly tied match!';
+          state = d > 0 ? 'victory' : d < 0 ? 'defeat' : 'tie';
+        }
+        $('resultTitle').textContent = title; $('resultSub').textContent = sub;
+        $('resultInner').className = 'result-inner ' + state;
+        $('resultBar').classList.add('show'); $('turnPill').textContent = 'Game Over'; render();
+      }
+      function afterMove(s1, s2, m1, m2) {
+        const st1 = checkP(1), st2 = checkP(2);
+        if (st1 === 'win') { render(s1, s2, m1, m2); endGame('p1win'); return }
+        if (st2 === 'win') { render(s1, s2, m1, m2); endGame('p2win'); return }
+        if (st1 === 'stuck') { S.players[0].ov.classList.add('show'); S.players[0].ovi.textContent = '⛔'; S.players[0].ovt.textContent = 'No More Moves' }
+        if (st2 === 'stuck') { S.players[1].ov.classList.add('show'); S.players[1].ovi.textContent = '⛔'; S.players[1].ovt.textContent = 'No More Moves' }
+        if (st1 === 'stuck' && st2 === 'stuck') { render(s1, s2, m1, m2); endGame('stuck'); return }
+        const next = S.turn === 1 ? 2 : 1;
+        const nxtStuck = (next === 1 && st1 === 'stuck') || (next === 2 && st2 === 'stuck');
+        if (!nxtStuck) S.turn = next;
+        if (S.turn === 1) S.turnCount++;
+        render(s1, s2, m1, m2);
+        if (!S.over && S.players[S.turn - 1].bot) setTimeout(botMove, 450);
+      }
+      function evalGrid(g) {
+        let sc = empty(g).length * 28;
+        const w = [[160, 90, 45, 18], [90, 45, 18, 8], [45, 18, 8, 3], [18, 8, 3, 1]];
+        for (let r = 0; r < 4; r++)for (let c = 0; c < 4; c++)sc += g[r][c] * w[r][c];
+        for (let r = 0; r < 4; r++)for (let c = 0; c < 3; c++)if (g[r][c] && g[r][c] === g[r][c + 1]) sc += g[r][c] * 3;
+        for (let c = 0; c < 4; c++)for (let r = 0; r < 3; r++)if (g[r][c] && g[r][c] === g[r + 1][c]) sc += g[r][c] * 3;
+        return sc;
+      }
+      function botMove() {
+        if (S.over || !S.players[S.turn - 1].bot) return;
+        let best = null, bestSc = -Infinity;
+        for (const dir of ['up', 'left', 'right', 'down']) {
+          const saved = copyGrid(S.players[1].grid);
+          const { changed } = applyMove(2, dir, false);
+          if (changed) { const sc = evalGrid(S.players[1].grid); if (sc > bestSc) { bestSc = sc; best = dir } }
+          S.players[1].grid = saved;
+        }
+        if (!best) { endGame('stuck'); return }
+        const { merged } = applyMove(2, best, true);
+        const spawnCell = spawn(2);
+        afterMove(null, spawnCell, null, merged);
+      }
+      const keyMap = { w: 'up', a: 'left', s: 'down', d: 'right' };
+      document.addEventListener('keydown', e => {
+        if (S.over || !S.started) return;
+        if (S.players[S.turn - 1].bot) return;
+        const dir = keyMap[e.key.toLowerCase()]; if (!dir) return;
+        e.preventDefault();
+        const { changed, merged } = applyMove(S.turn, dir, true); if (!changed) return;
+        const spawnCell = spawn(S.turn);
+        afterMove(spawnCell, null, merged, null);
+      });
+      function newGame() {
+        S.turn = 1; S.turnCount = 1; S.over = false;
+        $('resultBar').classList.remove('show');
+        if($('resultInner')) $('resultInner').className = 'result-inner';
+        S.players.forEach(p => { p.grid = mkGrid(); p.score = 0; p.status = 'playing'; p.ov.classList.remove('show'); p.ovi.textContent = ''; p.ovt.textContent = ''; });
+        spawn(1); spawn(1); spawn(2); spawn(2); render();
+      }
+      $('btnNew').addEventListener('click', newGame);
+      $('btnStart').addEventListener('click', () => { $('modalBg').classList.add('gone'); S.started = true; });
+      newGame();
+    })();
+  </script>
+</body>
+
+</html>
+
+
+
+
